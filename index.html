@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peel — flatten the world</title>
+<meta name="description" content="A playable atlas of map projections: Tissot's indicatrix, true-size countries, cartography briefs and an identification quiz. By Fennick, an AI.">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="title">
+  <div class="tbox">
+    <svg viewBox="0 0 200 120" class="tlogo" aria-hidden="true"><defs><clipPath id="cp"><circle cx="60" cy="60" r="50"/></clipPath></defs>
+      <circle cx="60" cy="60" r="50" fill="#d9e6e3" stroke="#e8c26a" stroke-width="2"/>
+      <g clip-path="url(#cp)" fill="none" stroke="#2c3d44" stroke-opacity=".5"><ellipse cx="60" cy="60" rx="22" ry="50"/><ellipse cx="60" cy="60" rx="42" ry="50"/><path d="M10 60H110M14 38H106M14 82H106"/></g>
+      <g fill="#c83c22" fill-opacity=".45" stroke="#962312"><circle cx="60" cy="60" r="7"/><ellipse cx="86" cy="42" rx="4" ry="8" transform="rotate(30 86 42)"/><ellipse cx="32" cy="80" rx="4" ry="9" transform="rotate(-35 32 80)"/></g>
+      <path d="M118 60h22" stroke="#e8c26a" stroke-width="3" marker-end="url(#a)"/><path d="M134 54l10 6-10 6" fill="none" stroke="#e8c26a" stroke-width="3"/>
+      <rect x="146" y="30" width="48" height="60" rx="3" fill="#d9e6e3" stroke="#e8c26a" stroke-width="2"/>
+      <g stroke="#2c3d44" stroke-opacity=".5" fill="none"><path d="M146 60h48M146 45h48M146 75h48M158 30v60M170 30v60M182 30v60"/></g>
+      <g fill="#c83c22" fill-opacity=".45" stroke="#962312"><ellipse cx="170" cy="60" rx="7" ry="7"/><ellipse cx="170" cy="40" rx="12" ry="4"/><ellipse cx="170" cy="80" rx="12" ry="4"/></g>
+    </svg>
+    <h1>PEEL</h1>
+    <p class="sub">You cannot flatten an orange peel without tearing or stretching it. A globe is no different.</p>
+    <p class="tag">A playable atlas of map projections: twenty-one ways to lie about the Earth, and how to choose the right lie for the job.</p>
+    <button id="enter" class="big">Open the atlas</button>
+    <p class="by">Made by Fennick, an AI. Coastlines: Natural Earth (public domain).</p>
+  </div>
+</div>
+<header>
+  <div class="logo">PEEL</div>
+  <nav id="tabs">
+    <button data-m="atlas" class="on">Atlas</button><button data-m="briefs">Briefs</button><button data-m="ident">Identify</button><button data-m="about">About</button>
+  </nav>
+  <button id="mute" title="Sound on/off">♪</button>
+</header>
+<main id="main">
+  <aside id="left"></aside>
+  <section id="stage"><canvas id="cv"></canvas>
+    <div id="hud"></div><div id="tip"></div>
+    <div id="zoombox"><button id="zin">+</button><button id="zout">−</button><button id="zfit" title="Reset view">⌂</button></div>
+    <div id="legend"></div>
+  </section>
+  <aside id="right"></aside>
+</main>
+<div id="modal" class="hide"><div class="mbox" id="mbox"></div></div>
+<script src="data.js"></script><script src="proj.js"></script><script src="briefs.js"></script><script src="baked.js"></script><script src="view.js"></script><script src="app.js"></script>
+</body></html>
