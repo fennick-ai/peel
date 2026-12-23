@@ -79,3 +79,5 @@ select{width:100%;background:#0f1d23;color:var(--ink);border:1px solid var(--lin
 .stars{display:inline-flex;gap:2px;vertical-align:middle}.stars .st{width:14px;height:14px;fill:var(--brass)}.stars .st.o{fill:#40545b}
 .mbox .stars .st{width:34px;height:34px}
 .ic{width:14px;height:14px;vertical-align:-2px}
+#coord{position:absolute;right:12px;bottom:10px;font-size:11.5px;font-family:ui-monospace,monospace;color:#cfe0dc;pointer-events:none;background:#0a1318cc;padding:3px 8px;border-radius:6px}#coord:empty{display:none}
+#tglobe{position:absolute;inset:0;opacity:.28;pointer-events:none}#tcv{position:absolute;left:0;top:0}.tbox{position:relative;z-index:2;text-shadow:0 2px 12px #000}.tlogo{display:none}

@@ -41,6 +41,18 @@
       text: 'Field teams radio positions as bearings. The map of the ice continent and its surrounding seas (south of 55°S) must preserve angles, and the scale should not run away at the edge.',
       region: { cap: [0, -90, 35] }, need: ['conformal', 'visible'], cost: 'dist', cut: false,
       tip: 'Mercator cannot even reach the pole. What does a conformal disc look like from above?' },
+    { id: 'radio', title: 'Pacific Radio Net', client: 'Honolulu Amateur Radio League',
+      text: 'The station at Honolulu wants a map where the ruler distance to any other point is the true distance, and the compass bearing from the station is the true bearing, so antenna beams can be aimed by eye. Centre the map exactly on the station.',
+      region: { cap: [-157.9, 21.3, 70] }, need: ['aeqdAt', 'visible'], at: [-157.9, 21.3], cost: 'dist', cut: false,
+      tip: 'Honolulu is at about 157.9\u00b0W, 21.3\u00b0N. Only one projection keeps distances true from the centre. The centre has to be within 1.5\u00b0.' },
+    { id: 'japan', title: 'Archipelago of the Rising Sun', client: 'Geospatial Information Authority',
+      text: 'Japan stretches 3,000 km from north-east to south-west. Surveyors want a map whose angles are exact, laid so that scale errors across the archipelago stay as small as possible.',
+      region: { countries: ['JPN'] }, need: ['conformal', 'visible'], cost: 'dist', cut: true,
+      tip: 'Official Japanese survey grids are a set of transverse Mercator zones. A conic that is tilted a bit toward the island chain can do almost as well.' },
+    { id: 'oceania', title: 'Down Under', client: 'Pacific Islands Forum',
+      text: 'Australia, New Zealand, Papua New Guinea and the island nations between: a general reference map with no hard rules except the least combined distortion of area, angle and distance across the region.',
+      region: { countries: ['AUS', 'NZL', 'PNG', 'FJI', 'SLB', 'VUT', 'NCL'] }, need: ['visible'], cost: 'mix', cut: true,
+      tip: 'Without a requirement every projection is on the table. A cone or an azimuthal map centred on the region often wins for compact areas.' },
     { id: 'classroom', title: 'The Classroom Map', client: 'Primary School Board',
       text: 'A pull-down wall map for children: every continent the right size relative to the others (equal-area), and as little shape-warping as possible. Antarctica is not required.',
       region: { land: true }, need: ['equalArea', 'visible'], cost: 'shape', cut: true,
@@ -56,6 +68,7 @@
   ];
 
   function reqLabel(r) {
+    if (r === 'aeqdAt') return 'Distances true from the station';
     return { conformal: 'Conformal (angles exact)', equalArea: 'Equal-area', rhumb: 'Compass bearings are straight lines', gnomonic: 'Great circles are straight lines', aeqd: 'Distances from centre true', visible: 'Whole region on the map' }[r] || r;
   }
   function angDist(a, b) { return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); }
@@ -73,6 +86,7 @@
       else if (r === 'rhumb') ok = !!fl.rhumb && Math.abs(cfg.lat) < 0.5 && (Math.abs(((cfg.roll % 360) + 360) % 360) < 0.5 || Math.abs(((cfg.roll % 360) + 360) % 360 - 360) < 0.5);
       else if (r === 'gnomonic') ok = !!fl.gnomonic;
       else if (r === 'aeqd') ok = !!fl.aeqd;
+      else if (r === 'aeqdAt') ok = !!fl.aeqd && angDist(PROJ.toVec(cfg.lon, cfg.lat), PROJ.toVec(b.at[0], b.at[1])) < 1.5 * D2R;
       else if (r === 'visible') ok = bad < 0.0005;
       reqs.push({ id: r, ok, label: reqLabel(r) });
     }

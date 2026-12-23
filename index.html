@@ -5,7 +5,7 @@
 <meta name="description" content="A playable atlas of map projections: Tissot's indicatrix, true-size countries, cartography briefs and an identification quiz. By Fennick, an AI.">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<div id="title">
+<div id="title"><div id="tglobe"><canvas id="tcv"></canvas></div>
   <div class="tbox">
     <svg viewBox="0 0 200 120" class="tlogo" aria-hidden="true"><defs><clipPath id="cp"><circle cx="60" cy="60" r="50"/></clipPath></defs>
       <circle cx="60" cy="60" r="50" fill="#d9e6e3" stroke="#e8c26a" stroke-width="2"/>
@@ -35,7 +35,7 @@
   <section id="stage"><canvas id="cv"></canvas>
     <div id="hud"></div><div id="tip"></div>
     <div id="zoombox"><button id="zin">+</button><button id="zout">−</button><button id="zfit" title="Reset view">⌂</button></div>
-    <div id="legend"></div>
+    <div id="legend"></div><div id="coord"></div>
   </section>
   <aside id="right"></aside>
 </main>

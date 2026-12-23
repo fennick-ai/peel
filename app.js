@@ -86,7 +86,7 @@
     if (mode && M[mode] && M[mode].leave) M[mode].leave();
     mode = m; $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
     $('#stage').style.display = m === 'about' ? 'none' : ''; $('#about') && $('#about').remove();
-    view.onChange = null; view.onHover = null; view.onClick = null; view.onGhost = null; view.freeze = false; view.hl = null; view.overlay = null; view.ghosts = []; view.routes = []; view.pins = [];
+    view.onChange = null; view.onHover = null; view.onClick = null; { const cd = $('#coord'); if (cd) cd.textContent = ''; } view.onGhost = null; view.freeze = false; view.hl = null; view.overlay = null; view.ghosts = []; view.routes = []; view.pins = [];
     view.opt = { land: true, grat: true, tissot: false, heat: 'none', tissotStep: 30, tissotR: 7, borders: true }; view.tool = 'rotate'; view.focusOn = false; view.focusVecs = null; view.extraLines = null;
     view.zoom = 1; view.pan = [0, 0]; legend.innerHTML = ''; hud.innerHTML = ''; tip.style.display = 'none';
     $('#main').style.gridTemplateColumns = m === 'about' ? '1fr' : '';
@@ -156,7 +156,7 @@
       const cfg = view.cfg, t = T[cfg.id], o = view.opt;
       left.innerHTML = '<h2>Projections</h2>' + projList(cfg.id);
       $$('.pbtn', left).forEach((b) => (b.onclick = () => { snd.pick(); const c = fitCfgForProj(view.cfg, b.dataset.id); view.cfg = c; view.turn = 0; render(); view.redraw(); updateStats(); setHud(); saveHash(); }));
-      right.innerHTML = `
+      right.innerHTML = (store.get('tourDone') ? '' : `<div class="card" id="tour" style="border-color:#e8c26a66"><b>Things to try</b><ol style="margin:6px 0 4px 18px;padding:0"><li>Drag the map to spin the globe.</li><li>Switch on <i>Tissot circles</i>: they show what each map does to a perfect circle.</li><li>Click <i>Slide countries</i> and drag Greenland onto Africa, in Mercator, then in Mollweide.</li><li>Try the <i>Briefs</i> tab: clients with hard requirements.</li></ol><button class="tog" id="tourx">Got it</button></div>`) + `
         <div class="card hi"><h3>${t.name}</h3><div class="meta">${t.who}, ${t.year}</div>${t.blurb}</div>
         <h2>Aspect</h2><div id="sl">${sliderHTML(cfg)}</div>
         <h2>Show</h2>
@@ -173,6 +173,7 @@
         <div class="row"><select id="ra">${CITIES.map((c, i) => `<option value="${i}" ${i === route.a ? 'selected' : ''}>${c[0]}</option>`).join('')}</select><select id="rb">${CITIES.map((c, i) => `<option value="${i}" ${i === route.b ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></div>
         <div class="row"><button class="tog ${route.on ? 'on' : ''}" id="ron">Show routes</button></div>
         <div class="card" id="rinfo"></div>`;
+      if ($('#tourx')) $('#tourx').onclick = () => { store.set('tourDone', 1); $('#tour').remove(); };
       bindSliders($('#sl'), () => view.cfg, applyCfg);
       $$('[data-o]', right).forEach((b) => (b.onclick = () => { view.opt[b.dataset.o] = !view.opt[b.dataset.o]; b.classList.toggle('on'); snd.tick(); view.redraw(); }));
       $$('[data-h]', right).forEach((b) => (b.onclick = () => { view.opt.heat = b.dataset.h; legendFor(b.dataset.h); snd.tick(); render(); view.redraw(); }));
@@ -183,6 +184,15 @@
       $('#ron').onclick = (e) => { route.on = !route.on; e.target.classList.toggle('on', route.on); setRoute(); };
       updateStats(); ghostPanel(); setRoute();
     }
+    let rdT = 0;
+    function readout(x, y) {
+      const now = performance.now(); if (now - rdT < 45) return; rdT = now; const el = $('#coord'); if (!el) return;
+      if (x == null) { el.textContent = ''; return; }
+      const ll = view.invert(x, y); if (!ll) { el.textContent = ''; return; }
+      const v = P.toVec(ll[0], ll[1]), J = P.jac(view.M, v), sg = view.sigma; if (!J) { el.textContent = ''; return; }
+      const la = J.a / sg, lb = J.b / sg, ar = la * lb;
+      el.innerHTML = `${fmt(Math.abs(ll[1]), 1)}°${ll[1] < 0 ? 'S' : 'N'} ${fmt(Math.abs(ll[0]), 1)}°${ll[0] < 0 ? 'W' : 'E'} &nbsp;·&nbsp; stretch ×${fmt(la, 2)} / ×${fmt(lb, 2)} &nbsp;·&nbsp; area ×${fmt(ar, 2)}`;
+    }
     function setHud() { hud.innerHTML = `<b>${T[view.cfg.id].name}</b>drag to rotate · shift-drag tilts · wheel zooms`; }
     return {
       enter() {
@@ -191,7 +201,7 @@
         render(); setHud();
         view.onChange = (c, dragging) => { syncSliders(right, c); if (!dragging) { updateStatsSoon(); saveHash(); } };
         view.onHover = (h, x, y) => {
-          if (view.tool === 'slide' && view.ghosts.length) { }
+          readout(x, y);
           if (h < 0) return showTip(-1);
           const c = C[h], sg = view.sigmaNow(), o = view.paths[h]; const tr = trueArea(c);
           const ma = view.mapArea(o.polys), pa = ma / (sg * sg), ratio = pa / tr;
@@ -428,7 +438,15 @@
   };
 
   // ---------- title ----------
-  $('#enter').onclick = () => { $('#title').classList.add('gone'); snd.pick(); store.set('seen', 1); };
+  let tv = null, tAnim = 0;
+  if (!new URLSearchParams(location.search).has('skip')) {
+    tv = new MapView($('#tcv')); tv.freeze = true; tv.opt = { land: true, grat: true, tissot: true, heat: 'none', tissotStep: 30, tissotR: 8, borders: false }; tv.cfg = Object.assign(P.defaults('ortho'), { lat: 20 });
+    const ids = ['ortho', 'wintri', 'stereo', 'mollweide', 'laea', 'mercator'];
+    let t0 = performance.now(), k = 0, lastSw = t0;
+    const loop = (now) => { if ($('#title').classList.contains('gone')) return; const c = Object.assign({}, tv.cfg); c.lon = ((now - t0) / 80) % 360 - 180; if (now - lastSw > 5000) { lastSw = now; k = (k + 1) % ids.length; const n = P.defaults(ids[k]); n.lat = ids[k] === 'ortho' || ids[k] === 'laea' || ids[k] === 'stereo' ? 20 : 0; c.id = n.id; c.lat = n.lat; c.roll = 0; c.phi1 = n.phi1; c.phi2 = n.phi2; } tv.cfg = c; tv.draw(); tAnim = requestAnimationFrame(loop); };
+    tAnim = requestAnimationFrame(loop);
+  }
+  $('#enter').onclick = () => { $('#title').classList.add('gone'); cancelAnimationFrame(tAnim); snd.pick(); store.set('seen', 1); };
   if (new URLSearchParams(location.search).has('skip')) $('#title').classList.add('gone');
   window.__peel = { view, setMode, P, M, store };
   setMode('atlas');
