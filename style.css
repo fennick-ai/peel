@@ -73,7 +73,7 @@ select{width:100%;background:#0f1d23;color:var(--ink);border:1px solid var(--lin
 @media(max-width:900px){
  html,body{overflow:auto}main{display:flex;flex-direction:column;height:auto}
  #stage{height:60vh;min-height:320px;order:-1}aside{max-height:none;overflow:visible}
- #left{display:block;order:2}#right{order:1}#tabs button{padding:12px 8px}header{gap:8px}.logo{letter-spacing:.2em}.tbox h1{font-size:52px}
+ #left{display:block;order:2}#right{order:1}#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{padding:12px 7px;white-space:nowrap;font-size:11px;letter-spacing:.03em}.logo{font-size:15px}header{gap:8px}.logo{letter-spacing:.2em}.tbox h1{font-size:52px}
 }
 
 .stars{display:inline-flex;gap:2px;vertical-align:middle}.stars .st{width:14px;height:14px;fill:var(--brass)}.stars .st.o{fill:#40545b}

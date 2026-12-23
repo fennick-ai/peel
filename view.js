@@ -91,9 +91,9 @@
       if (this.opt.tissot) this.drawTissot(M);
       this.drawGhosts(M);
       this.drawRoutes(M);
-      this.drawPins(M);
       ctx.restore();
       ctx.lineWidth = 2; ctx.strokeStyle = '#2c3d44'; ctx.stroke(op);
+      this.drawPins(M);
     }
     drawHeat(M) {
       const ctx = this.ctx, st = this.dragging ? 6 : 3, sg = this.sigma, mode = this.opt.heat;
@@ -226,7 +226,8 @@
       for (const p of this.pins) {
         const v = P.toVec(p[1], p[2]), xy = M.vec(v[0], v[1], v[2], false); if (!xy) continue; const s = this.scr(xy);
         ctx.beginPath(); ctx.arc(s[0], s[1], 4.5, 0, 7); ctx.fillStyle = '#1b2b33'; ctx.fill(); ctx.strokeStyle = '#f6efd9'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(246,239,217,.9)'; ctx.strokeText(p[0], s[0] + 8, s[1]); ctx.fillStyle = '#1b2b33'; ctx.fillText(p[0], s[0] + 8, s[1]);
+        const tw = ctx.measureText(p[0]).width, W = this.W, left = s[0] + 8 + tw > W - 4; ctx.textAlign = left ? 'right' : 'left'; const lx = left ? s[0] - 8 : s[0] + 8;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(246,239,217,.9)'; ctx.strokeText(p[0], lx, s[1]); ctx.fillStyle = '#1b2b33'; ctx.fillText(p[0], lx, s[1]); ctx.textAlign = 'left';
       }
     }
 
