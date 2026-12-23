@@ -85,7 +85,7 @@
     if (mode && M[mode] && M[mode].leave) M[mode].leave();
     mode = m; $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
     $('#stage').style.display = m === 'about' ? 'none' : ''; $('#about') && $('#about').remove();
-    view.onChange = null; view.onHover = null; view.onClick = null; view.onGhost = null; view.freeze = false; view.hl = null; view.ghosts = []; view.routes = []; view.pins = [];
+    view.onChange = null; view.onHover = null; view.onClick = null; view.onGhost = null; view.freeze = false; view.hl = null; view.overlay = null; view.ghosts = []; view.routes = []; view.pins = [];
     view.opt = { land: true, grat: true, tissot: false, heat: 'none', tissotStep: 30, tissotR: 7, borders: true }; view.tool = 'rotate'; view.focusOn = false; view.focusVecs = null; view.extraLines = null;
     view.zoom = 1; view.pan = [0, 0]; legend.innerHTML = ''; hud.innerHTML = ''; tip.style.display = 'none';
     $('#main').style.gridTemplateColumns = m === 'about' ? '1fr' : '';
@@ -109,8 +109,9 @@
   // ================= ATLAS =================
   M.atlas = (() => {
     let route = { a: 0, b: 2, on: true }, statsT = 0, ghostText = '';
+    function saveHash() { const c = view.cfg; try { history.replaceState(null, '', '#' + [c.id, c.lon, c.lat, c.roll, c.phi1, c.phi2, view.turn].join(',')); } catch (e) {} }
     function applyCfg(c, redrawAll) {
-      view.cfg = c; if (redrawAll) syncSliders(right, c); view.redraw(); updateStatsSoon();
+      view.cfg = c; if (redrawAll) syncSliders(right, c); view.redraw(); updateStatsSoon(); saveHash();
     }
     function updateStatsSoon() { clearTimeout(statsT); statsT = setTimeout(updateStats, 60); }
     function mapArea(filter) {
@@ -153,7 +154,7 @@
     function render() {
       const cfg = view.cfg, t = T[cfg.id], o = view.opt;
       left.innerHTML = '<h2>Projections</h2>' + projList(cfg.id);
-      $$('.pbtn', left).forEach((b) => (b.onclick = () => { snd.pick(); const c = fitCfgForProj(view.cfg, b.dataset.id); view.cfg = c; view.turn = 0; render(); view.redraw(); updateStats(); setHud(); }));
+      $$('.pbtn', left).forEach((b) => (b.onclick = () => { snd.pick(); const c = fitCfgForProj(view.cfg, b.dataset.id); view.cfg = c; view.turn = 0; render(); view.redraw(); updateStats(); setHud(); saveHash(); }));
       right.innerHTML = `
         <div class="card hi"><h3>${t.name}</h3><div class="meta">${t.who}, ${t.year}</div>${t.blurb}</div>
         <h2>Aspect</h2><div id="sl">${sliderHTML(cfg)}</div>
@@ -162,6 +163,7 @@
           <button class="tog ${o.grat ? 'on' : ''}" data-o="grat">Graticule</button><button class="tog ${o.land ? 'on' : ''}" data-o="land">Land</button><button class="tog ${o.tissot ? 'on' : ''}" data-o="tissot">Tissot circles</button>
         </div>
         <div class="row"><button class="tog ${o.heat === 'none' ? 'on' : ''}" data-h="none">Plain</button><button class="tog ${o.heat === 'area' ? 'on' : ''}" data-h="area">Area heat</button><button class="tog ${o.heat === 'angle' ? 'on' : ''}" data-h="angle">Angle heat</button></div>
+        <div class="row" style="align-items:center"><span class="tip" style="margin:0">Overlay (red) =</span><select id="ovl" style="flex:1"><option value="">— none —</option>${P.ORDER.map((id) => `<option value="${id}" ${view.overlay === id ? 'selected' : ''}>${T[id].name}</option>`).join('')}</select></div>
         <h2>How bad is it?</h2><div class="card" id="stats"></div>
         <h2>True size</h2>
         <div class="row"><button class="tog ${view.tool === 'rotate' ? 'on' : ''}" data-t="rotate">Rotate globe</button><button class="tog ${view.tool === 'slide' ? 'on' : ''}" data-t="slide">Slide countries</button><button class="tog" id="clrg">Clear</button></div>
@@ -174,6 +176,7 @@
       $$('[data-o]', right).forEach((b) => (b.onclick = () => { view.opt[b.dataset.o] = !view.opt[b.dataset.o]; b.classList.toggle('on'); snd.tick(); view.redraw(); }));
       $$('[data-h]', right).forEach((b) => (b.onclick = () => { view.opt.heat = b.dataset.h; legendFor(b.dataset.h); snd.tick(); render(); view.redraw(); }));
       $$('[data-t]', right).forEach((b) => (b.onclick = () => { view.tool = b.dataset.t; snd.tick(); $$('[data-t]', right).forEach((x) => x.classList.toggle('on', x === b)); cv.style.cursor = view.tool === 'slide' ? 'copy' : ''; }));
+      $('#ovl').onchange = (e) => { view.overlay = e.target.value || null; view.redraw(); snd.tick(); };
       $('#clrg').onclick = () => { view.ghosts = []; ghostPanel(); view.redraw(); };
       $('#ra').onchange = (e) => { route.a = +e.target.value; setRoute(); snd.tick(); }; $('#rb').onchange = (e) => { route.b = +e.target.value; setRoute(); snd.tick(); };
       $('#ron').onclick = (e) => { route.on = !route.on; e.target.classList.toggle('on', route.on); setRoute(); };
@@ -183,8 +186,9 @@
     return {
       enter() {
         view.opt.heat = 'none'; view.cfg = view.cfg && T[view.cfg.id] ? view.cfg : P.defaults('wintri');
+        if (!M.atlas.hashDone) { M.atlas.hashDone = true; const h = location.hash.slice(1).split(','); if (T[h[0]] && h.length >= 7) { const n = h.slice(1, 7).map(Number); if (n.every(isFinite)) { view.cfg = { id: h[0], lon: n[0], lat: n[1], roll: n[2], phi1: n[3], phi2: n[4] }; view.turn = (n[5] | 0) & 3; } } }
         render(); setHud();
-        view.onChange = (c, dragging) => { syncSliders(right, c); if (!dragging) updateStatsSoon(); };
+        view.onChange = (c, dragging) => { syncSliders(right, c); if (!dragging) { updateStatsSoon(); saveHash(); } };
         view.onHover = (h, x, y) => {
           if (view.tool === 'slide' && view.ghosts.length) { }
           if (h < 0) return showTip(-1);

@@ -61,9 +61,9 @@
       return p;
     }
     polyTo(p, pts) { if (!pts.length) return; p.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]); p.closePath(); }
-    countryPath(c, rings) {
+    countryPath(c, rings, MM) {
       const polys = []; let rim = false;
-      for (const r of rings) { const o = P.ringPaths(this.M, r); for (const q of o.polys) polys.push(q); if (o.rim) rim = true; }
+      for (const r of rings) { const o = P.ringPaths(MM || this.M, r); for (const q of o.polys) polys.push(q); if (o.rim) rim = true; }
       return { polys, rim };
     }
     mapArea(polys) { let a = 0; for (const p of polys) a += Math.abs(shoelace(p)) * (p.length ? 1 : 0); return a; }
@@ -86,6 +86,7 @@
       if (this.opt.heat !== 'none') this.drawHeat(M);
       if (this.opt.grat) this.drawGrat(M);
       if (this.opt.land) this.drawLand(M);
+      if (this.overlay) this.drawOverlay(M);
       if (this.opt.grat && this.opt.gratTop) this.drawGrat(M);
       if (this.opt.tissot) this.drawTissot(M);
       this.drawGhosts(M);
@@ -151,6 +152,20 @@
         if (this.opt.borders) { ctx.strokeStyle = isHl ? '#8a3b1d' : 'rgba(80,60,36,.55)'; ctx.lineWidth = isHl ? 1.6 : 0.6; ctx.stroke(path); }
         if (i === this.hover) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill(path, o.rim ? 'evenodd' : 'nonzero'); ctx.strokeStyle = '#2c3d44'; ctx.lineWidth = 1.6; ctx.stroke(path); }
       }
+    }
+    drawOverlay(M) {
+      const ctx = this.ctx, c2 = Object.assign(P.defaults(this.overlay), { lon: this.cfg.lon, lat: this.cfg.lat, roll: this.cfg.roll });
+      if (P.T[this.overlay].fam === 'az') c2.roll = 0;
+      const M2 = P.make(c2), S = this.sphereSamples || (this.sphereSamples = P.fib(500).map((v) => ({ v, w: 1 })));
+      const k2 = this._ovKey !== JSON.stringify(c2) ? (this._ovKey = JSON.stringify(c2), this._ovSig = P.measure(M2, S).sigma || 1) : this._ovSig;
+      const f = this.sigma / k2, save = this.scr;
+      ctx.save(); ctx.fillStyle = 'rgba(190,35,15,.34)'; ctx.strokeStyle = 'rgba(120,20,8,.8)'; ctx.lineWidth = 0.8;
+      for (const c of this.countries) {
+        const o = this.countryPath(c, c.r, M2), p = new Path2D();
+        for (const poly of o.polys) this.polyTo(p, poly.map((q) => this.scr([q[0] * f, q[1] * f])));
+        ctx.fill(p, o.rim ? 'evenodd' : 'nonzero'); ctx.stroke(p);
+      }
+      ctx.restore();
     }
     drawTissot(M) {
       const ctx = this.ctx, st = this.opt.tissotStep, r = this.opt.tissotR * D2R;
