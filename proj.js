@@ -117,6 +117,29 @@
     flags: {}, blurb: '“Triple” because it minimises three kinds of error — area, angle and distance — at once. National Geographic switched to it in 1998 and it is hard to beat as a general world map.',
     mk: () => { const k = 2 / PI; return (l, p) => { const a = Math.acos(clamp(Math.cos(p) * Math.cos(l / 2), -1, 1)), s = sinc(a); return [(l * k + 2 * Math.cos(p) * Math.sin(l / 2) / s) / 2, (p + Math.sin(p) / s) / 2]; }; }
   });
+  // interrupted gores: n lobes, each a pseudocylindrical map with its own central meridian
+  function goreMk(basef) {
+    return (c) => {
+      const n = Math.max(1, Math.round(c.phi1 || 1)), w = 2 * PI / n, gw = 2 * basef(w / 2, 0)[0];
+      const baseK = (k, l, p) => { const r = basef(l - (-PI + (k + 0.5) * w), p); return [r[0] + (k - (n - 1) / 2) * gw, r[1]]; };
+      const kOf = (l) => Math.max(0, Math.min(n - 1, Math.floor((l + PI) / w)));
+      const f = (l, p) => baseK(kOf(l), l, p);
+      f.gore = { n, w, gw, basef, baseK, kOf };
+      return f;
+    };
+  }
+  add('gsin', {
+    name: 'Interrupted sinusoidal (gores)', fam: 'gore', year: '1570s', who: 'Cossin; Flamsteed',
+    flags: { equalArea: true }, par: 'n', parDef: 12,
+    blurb: 'Cut the globe along meridians into gores, like the peel of an orange, and lay each flat on its own. Slice into more gores and the distortion melts away — at the cost of tearing the oceans. Twelve gores is a classic globe-maker\u2019s sheet; one gore is the ordinary sinusoidal.',
+    mk: goreMk((l, p) => [l * Math.cos(p), p])
+  });
+  add('gmoll', {
+    name: 'Interrupted Mollweide (gores)', fam: 'gore', year: '1923', who: 'after Goode',
+    flags: { equalArea: true }, par: 'n', parDef: 3,
+    blurb: 'The Mollweide ellipse cut into lobes, each with its own central meridian. Three lobes keep the Atlantic or the Pacific whole while untwisting the continents; the Goode homolosine family builds on exactly this idea.',
+    mk: goreMk((l, p) => { const t = solveMoll(p); return [(2 * Math.SQRT2 / PI) * l * Math.cos(t), Math.SQRT2 * Math.sin(t)]; })
+  });
   // azimuthal: rho(c)
   const AZ = (id, name, year, who, flags, blurb, rho, cmaxDeg) => add(id, {
     name, fam: 'az', year, who, flags, blurb, rho, cmax: cmaxDeg * D2R,
@@ -173,7 +196,7 @@
     }
   });
 
-  const ORDER = ['mercator', 'miller', 'equirect', 'cea', 'sinusoidal', 'mollweide', 'eckert4', 'equalearth', 'hammer', 'robinson', 'naturalearth', 'kav7', 'wintri', 'ortho', 'stereo', 'aeqd', 'laea', 'gnomonic', 'lcc', 'albers', 'eqdc'];
+  const ORDER = ['mercator', 'miller', 'equirect', 'cea', 'sinusoidal', 'mollweide', 'eckert4', 'equalearth', 'hammer', 'robinson', 'naturalearth', 'kav7', 'wintri', 'gsin', 'gmoll', 'ortho', 'stereo', 'aeqd', 'laea', 'gnomonic', 'lcc', 'albers', 'eqdc'];
 
   function defaults(id) {
     const t = T[id];
@@ -206,6 +229,8 @@
       if (lim) { if (p < lim[0] || p > lim[1]) { if (!doClamp) return null; p = clamp(p, lim[0], lim[1]); } }
       return base(l, p);
     };
+    if (base.gore) M.vecK = (x, y, z, k) => { const q = rot(x, y, z); return base.gore.baseK(k, Math.atan2(q[1], q[0]), Math.asin(clamp(q[2], -1, 1))); };
+    M.gk = (x, y, z) => { const g = base.gore; if (!g) return 0; const q = rot(x, y, z); return g.kOf(Math.atan2(q[1], q[0])); };
     M.ll = (lon, lat, doClamp) => { const a = lon * D2R, b = lat * D2R, cb = Math.cos(b); return M.vec(cb * Math.cos(a), cb * Math.sin(a), Math.sin(b), doClamp); };
     return M;
   }
@@ -220,7 +245,8 @@
     let ex = -y, ey = x, ez = 0; let n = Math.hypot(ex, ey);
     if (n < 1e-9) { ex = 0; ey = 1; ez = 0; n = 1; } else { ex /= n; ey /= n; }
     const nx = y * ez - z * ey, ny = z * ex - x * ez, nz = x * ey - y * ex; // p x e1 = north
-    const P = (sx, sy, sz, s) => { const a = x + s * eps * sx, b = y + s * eps * sy, c = z + s * eps * sz, m = Math.hypot(a, b, c); return M.vec(a / m, b / m, c / m, false); };
+    const kk = M.vecK ? M.gk(x, y, z) : 0;
+    const P = (sx, sy, sz, s) => { const a = x + s * eps * sx, b = y + s * eps * sy, c = z + s * eps * sz, m = Math.hypot(a, b, c); return M.vecK ? M.vecK(a / m, b / m, c / m, kk) : M.vec(a / m, b / m, c / m, false); };
     const e1p = P(ex, ey, ez, 1), e1m = P(ex, ey, ez, -1), e2p = P(nx, ny, nz, 1), e2m = P(nx, ny, nz, -1);
     if (!e1p || !e1m || !e2p || !e2m) return null;
     const ux = (e1p[0] - e1m[0]) / (2 * eps), uy = (e1p[1] - e1m[1]) / (2 * eps), vx = (e2p[0] - e2m[0]) / (2 * eps), vy = (e2p[1] - e2m[1]) / (2 * eps);
@@ -399,6 +425,17 @@
       let sh = poly.map((p) => [p[0] - 2 * PI * k, p[1]]);
       sh = clipX(sh, -PI, true); sh = clipX(sh, PI, false);
       if (sh.length < 3) continue;
+      const g = M.base.gore;
+      if (g) {
+        for (let b = 0; b < g.n; b++) {
+          let q = clipX(sh, -PI + b * g.w, true); q = clipX(q, -PI + (b + 1) * g.w, false);
+          if (q.length < 3) continue;
+          q = densLL(q, 2.5 * D2R);
+          const pp = []; for (const p of q) { const l = Math.min(Math.max(p[0], -PI + b * g.w + 1e-9), -PI + (b + 1) * g.w - 1e-9); const r = M.base(l, p[1]); if (r) pp.push(r); }
+          if (pp.length > 2) out.push(pp);
+        }
+        continue;
+      }
       sh = densLL(sh, 2.5 * D2R);
       const pp = []; for (const p of sh) { const r = M.base(p[0], p[1]); if (r) pp.push(r); }
       if (pp.length > 2) out.push(pp);
@@ -412,6 +449,19 @@
     if (t.fam === 'az') { const r = t.rho(t.cmax); for (let i = 0; i < 180; i++) out.push([r * Math.cos(i / 180 * 2 * PI), r * Math.sin(i / 180 * 2 * PI)]); return out; }
     const lo = M.lim ? M.lim[0] : -H, hi = M.lim ? M.lim[1] : H;
     const push = (l, p) => { const r = M.base(l, p); if (r) out.push(r); };
+    const g = M.base.gore;
+    if (g) {
+      const N = 40, ed = (b, side, p) => M.base(-PI + b * g.w + (side ? g.w - 1e-9 : 1e-9), p);
+      for (let b = 0; b < g.n; b++) {
+        for (let i = 0; i <= N; i++) out.push(ed(b, 0, i / N * H));
+        for (let i = N; i >= 0; i--) out.push(ed(b, 1, i / N * H));
+      }
+      for (let b = g.n - 1; b >= 0; b--) {
+        for (let i = 0; i <= N; i++) out.push(ed(b, 1, -i / N * H));
+        for (let i = N; i >= 0; i--) out.push(ed(b, 0, -i / N * H));
+      }
+      return out;
+    }
     const N = 90;
     for (let i = 0; i <= N; i++) push(-PI + 1e-9, lo + (hi - lo) * i / N);
     for (let i = 0; i <= N; i++) push(-PI + 2 * PI * i / N, hi);
@@ -421,11 +471,13 @@
   }
   // polyline of a geographic curve (list of unit vectors) -> list of projected segments (broken at cuts)
   function linePaths(M, vecs) {
-    const segs = []; let cur = []; let pl = null;
+    const segs = []; let cur = []; let pl = null, pg = -1;
     for (const v of vecs) {
       const q = M.rot(v[0], v[1], v[2]); const p = M.vec(v[0], v[1], v[2], false);
       let l = M.t.fam === 'az' ? 0 : Math.atan2(q[1], q[0]);
-      if (!p || (pl != null && M.t.fam !== 'az' && Math.abs(l - pl) > PI)) { if (cur.length > 1) segs.push(cur); cur = []; }
+      const gk = M.base.gore ? M.base.gore.kOf(l) : 0;
+      if (!p || (pl != null && M.t.fam !== 'az' && Math.abs(l - pl) > PI) || (M.base.gore && gk !== pg)) { if (cur.length > 1) segs.push(cur); cur = []; }
+      pg = gk;
       if (p) { cur.push(p); pl = l; } else pl = null;
     }
     if (cur.length > 1) segs.push(cur);

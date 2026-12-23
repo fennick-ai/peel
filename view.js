@@ -103,6 +103,7 @@
           const c = P.toVec(lo + st / 2, la + st / 2), J = P.jac(M, c); if (!J) continue;
           const q = [[lo, la], [lo + st, la], [lo + st, la + st], [lo, la + st]].map((p) => { const v = P.toVec(p[0], p[1]); const r = M.vec(v[0], v[1], v[2], false); return r && this.scr(r); });
           if (q.some((x) => !x)) continue;
+          if (M.base.gore) { const ks = [[lo, la], [lo + st, la], [lo + st, la + st], [lo, la + st]].map((p) => { const w = P.toVec(p[0] + (p[0] === lo ? 0.01 : -0.01), p[1]); return M.gk(w[0], w[1], w[2]); }); if (ks.some((k) => k !== ks[0])) continue; }
           const lim = Math.max(8, 0.06 * this.W); let bad = false; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > lim * st / 3) bad = true; }
           if (bad) continue;
           ctx.fillStyle = this.heatColor(J, sg, mode);
@@ -173,7 +174,10 @@
       for (let la = -90 + st / 2 * (90 % st === 0 ? 0 : 1); la <= 90; la += st) {
         const la0 = Math.max(-84, Math.min(84, la));
         const dl = st / Math.max(0.3, Math.cos(la0 * D2R)) > 100 ? 360 : st;
-        for (let lo = -180; lo < 180; lo += (Math.abs(la0) > 70 ? st * 2 : st)) {
+        const g = M.base.gore, los = [];
+        if (g) { const wd = g.w * R2D, m = Math.max(1, Math.round(wd / st)); for (let k = 0; k < g.n; k++) for (let j = 0; j < m; j++) los.push(-180 + k * wd + wd / 2 + (j - (m - 1) / 2) * (wd / m) * 0.9 + this.cfg.lon); }
+        else for (let lo = -180; lo < 180; lo += (Math.abs(la0) > 70 ? st * 2 : st)) los.push(lo);
+        for (const lo of los) {
           const c = P.toVec(lo, la0); let ex = -c[1], ey = c[0], ez = 0; const n = Math.hypot(ex, ey) || 1; ex /= n; ey /= n;
           const nx = c[1] * ez - c[2] * ey, ny = c[2] * ex - c[0] * ez, nz = c[0] * ey - c[1] * ex;
           const pts = []; let ok = true;
@@ -183,6 +187,7 @@
             const p = M.vec(x, y, z, false); if (!p) { ok = false; break; } pts.push(this.scr(p));
           }
           if (!ok) continue;
+          if (M.base.gore) { const g0 = M.gk(c[0], c[1], c[2]); let diff = false; for (let k = 0; k < 40; k++) { const a = k / 40 * 2 * Math.PI, ca = Math.cos(a) * Math.sin(r), sa = Math.sin(a) * Math.sin(r), cr = Math.cos(r); if (M.gk(c[0] * cr + ca * ex + sa * nx, c[1] * cr + ca * ey + sa * ny, c[2] * cr + ca * ez + sa * nz) !== g0) { diff = true; break; } } if (diff) continue; }
           const cc = M.vec(c[0], c[1], c[2], false); if (!cc) continue; const cs = this.scr(cc);
           let mx = 0; for (const p of pts) mx = Math.max(mx, Math.hypot(p[0] - cs[0], p[1] - cs[1])); if (mx > lim * 0.4) continue;
           ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath();

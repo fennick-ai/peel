@@ -15,7 +15,7 @@ for(const b of B.BRIEFS){
   const cen=centroidOf(S);
   const res=[];
   for(const id of P.ORDER){
-    const t=P.T[id];
+    const t=P.T[id]; if(t.fam==='gore')continue;
     const score=(cfg)=>{const r=ok(b,cfg,S);if(!r.ok)return 1e9+(isFinite(r.cost)?r.cost:1e6)+r.bad*1e5;return r.cost};
     const mk=(lon,lat,roll,p1,p2)=>({id,lon,lat,roll,phi1:p1,phi2:p2});
     let best=null,bs=Infinity;

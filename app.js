@@ -24,7 +24,7 @@
 
   // ---------- helpers ----------
   const T = P.T, fmt = (x, d) => (isFinite(x) ? x.toFixed(d == null ? 1 : d) : '—');
-  const FAM = [['cyl', 'Cylindrical'], ['pseudo', 'Pseudocylindrical & oval'], ['az', 'Azimuthal'], ['conic', 'Conic']];
+  const FAM = [['cyl', 'Cylindrical'], ['pseudo', 'Pseudocylindrical & oval'], ['gore', 'Interrupted (orange peel)'], ['az', 'Azimuthal'], ['conic', 'Conic']];
   function chips(t) {
     const f = t.flags, o = [];
     if (f.conformal) o.push('<span class="chip c-conf" title="Conformal: angles and local shapes exact">CONF</span>');
@@ -44,28 +44,29 @@
   }
   function projSelect(sel) {
     let h = '<select id="psel">';
-    for (const [fam, nm] of FAM) { h += `<optgroup label="${nm}">`; for (const id of P.ORDER) if (T[id].fam === fam) h += `<option value="${id}" ${id === sel ? 'selected' : ''}>${T[id].name}</option>`; h += '</optgroup>'; }
+    for (const [fam, nm] of FAM) { if (fam === 'gore') continue; h += `<optgroup label="${nm}">`; for (const id of P.ORDER) if (T[id].fam === fam) h += `<option value="${id}" ${id === sel ? 'selected' : ''}>${T[id].name}</option>`; h += '</optgroup>'; }
     return h + '</select>';
   }
   function sliderHTML(cfg) {
     const t = T[cfg.id], az = t.fam === 'az';
-    const s = (k, lab, min, max, step, v) => `<div class="slider"><label>${lab}<span id="v_${k}">${fmt(v, step < 1 ? 1 : 0)}°</span></label><input type="range" id="s_${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
+    const s = (k, lab, min, max, step, v, u) => { u = u == null ? '°' : u; return `<div class="slider"><label>${lab}<span id="v_${k}">${fmt(v, step < 1 ? 1 : 0)}${u}</span></label><input type="range" id="s_${k}" data-k="${k}" data-u="${u}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`; };
     let h = s('lon', 'Centre longitude', -180, 180, 1, cfg.lon) + s('lat', 'Centre latitude', -90, 90, 1, cfg.lat);
     if (!az) h += s('roll', 'Roll (aspect)', -180, 180, 1, cfg.roll);
     if (t.par === 'two') h += s('phi1', 'First parallel', -85, 85, 0.5, cfg.phi1) + s('phi2', 'Second parallel', -85, 85, 0.5, cfg.phi2);
+    else if (t.par === 'n') h += s('phi1', 'Number of gores', 1, 16, 1, cfg.phi1, '');
     else if (t.par === 'phi1') h += s('phi1', 'Standard parallel', 0, 80, 0.5, cfg.phi1);
     h += `<div class="row"><button class="tog" id="turn">Turn map 90°</button><button class="tog" id="reset">Reset aspect</button></div>`;
     return h;
   }
   function bindSliders(root, cfgGet, apply) {
     $$('input[type=range]', root).forEach((el) => {
-      el.oninput = () => { const k = el.dataset.k, c = Object.assign({}, cfgGet()); c[k] = +el.value; $('#v_' + k, root).textContent = fmt(c[k], el.step < 1 ? 1 : 0) + '°'; apply(c); };
+      el.oninput = () => { const k = el.dataset.k, c = Object.assign({}, cfgGet()); c[k] = +el.value; $('#v_' + k, root).textContent = fmt(c[k], el.step < 1 ? 1 : 0) + (el.dataset.u == null ? '°' : el.dataset.u); apply(c); };
     });
     const tb = $('#turn', root); if (tb) tb.onclick = () => { view.turn = (view.turn + 1) & 3; view.fitDirty = true; view.redraw(); snd.tick(); };
     const rb = $('#reset', root); if (rb) rb.onclick = () => { const c = Object.assign({}, cfgGet()); c.lat = 0; c.roll = 0; view.turn = 0; apply(c, true); snd.tick(); };
   }
   function syncSliders(root, cfg) {
-    for (const k of ['lon', 'lat', 'roll', 'phi1', 'phi2']) { const el = $('#s_' + k, root); if (el) { el.value = cfg[k]; $('#v_' + k, root).textContent = fmt(cfg[k], el.step < 1 ? 1 : 0) + '°'; } }
+    for (const k of ['lon', 'lat', 'roll', 'phi1', 'phi2']) { const el = $('#s_' + k, root); if (el) { el.value = cfg[k]; $('#v_' + k, root).textContent = fmt(cfg[k], el.step < 1 ? 1 : 0) + (el.dataset.u == null ? '°' : el.dataset.u); } }
   }
   function fitCfgForProj(old, id) {
     const c = P.defaults(id); c.lon = old.lon; c.lat = old.lat; c.roll = old.roll;
@@ -165,7 +166,7 @@
         <div class="row"><button class="tog ${o.heat === 'none' ? 'on' : ''}" data-h="none">Plain</button><button class="tog ${o.heat === 'area' ? 'on' : ''}" data-h="area">Area heat</button><button class="tog ${o.heat === 'angle' ? 'on' : ''}" data-h="angle">Angle heat</button></div>
         <div class="row" style="align-items:center"><span class="tip" style="margin:0">Overlay (red) =</span><select id="ovl" style="flex:1"><option value="">— none —</option>${P.ORDER.map((id) => `<option value="${id}" ${view.overlay === id ? 'selected' : ''}>${T[id].name}</option>`).join('')}</select></div>
         <h2>How bad is it?</h2><div class="card" id="stats"></div>
-        <h2>True size</h2>
+        <h2>Orange peel</h2><p>The two interrupted projections slice the globe into gores, exactly like peeling an orange. Each gore is a pseudocylindrical map of its own strip of longitude, so the further you cut, the less each piece is stretched. Drag the gore count slider from 1 up to 16 and watch the distortion statistics fall while the oceans are torn.</p><h2>True size</h2>
         <div class="row"><button class="tog ${view.tool === 'rotate' ? 'on' : ''}" data-t="rotate">Rotate globe</button><button class="tog ${view.tool === 'slide' ? 'on' : ''}" data-t="slide">Slide countries</button><button class="tog" id="clrg">Clear</button></div>
         <div class="card" id="ghosts"></div>
         <h2>Shortest route vs. steady bearing</h2>
@@ -278,8 +279,8 @@
 
   // ================= IDENTIFY =================
   M.ident = (() => {
-    const POOL = ['mercator', 'miller', 'equirect', 'cea', 'sinusoidal', 'mollweide', 'eckert4', 'equalearth', 'hammer', 'robinson', 'wintri', 'kav7', 'ortho', 'stereo', 'aeqd', 'laea', 'gnomonic', 'lcc', 'albers', 'eqdc'];
-    const FAMS = { mercator: 'c', miller: 'c', equirect: 'c', cea: 'c', sinusoidal: 'p', mollweide: 'p', eckert4: 'p', equalearth: 'p', hammer: 'p', robinson: 'p', wintri: 'p', kav7: 'p', ortho: 'a', stereo: 'a', aeqd: 'a', laea: 'a', gnomonic: 'a', lcc: 'k', albers: 'k', eqdc: 'k' };
+    const POOL = ['mercator', 'miller', 'equirect', 'cea', 'sinusoidal', 'mollweide', 'eckert4', 'equalearth', 'hammer', 'robinson', 'wintri', 'kav7', 'gsin', 'gmoll', 'ortho', 'stereo', 'aeqd', 'laea', 'gnomonic', 'lcc', 'albers', 'eqdc'];
+    const FAMS = { mercator: 'c', miller: 'c', equirect: 'c', cea: 'c', sinusoidal: 'p', mollweide: 'p', eckert4: 'p', equalearth: 'p', hammer: 'p', robinson: 'p', wintri: 'p', kav7: 'p', gsin: 'g', gmoll: 'g', ortho: 'a', stereo: 'a', aeqd: 'a', laea: 'a', gnomonic: 'a', lcc: 'k', albers: 'k', eqdc: 'k' };
     let q = null, round = 0, score = 0, streak = 0, answered = false, peeked = false, hist = [], rng = Math.random, over = false;
     function pickQ() {
       const ans = POOL[Math.floor(rng() * POOL.length)], lvl = round < 4 ? 0 : round < 8 ? 1 : 2, others = POOL.filter((p) => p !== ans);
@@ -292,6 +293,7 @@
       if (lvl >= 1 && rng() < 0.6) cfg.lon = Math.round((rng() - 0.5) * 160);
       if (lvl === 2) { cfg.lat = Math.round((rng() - 0.5) * 70); if (T[ans].fam !== 'az' && rng() < 0.5) cfg.roll = [90, -90, 30][Math.floor(rng() * 3)]; }
       if (T[ans].fam === 'az') cfg.lat = lvl === 0 ? [0, 90, 45][Math.floor(rng() * 3)] : cfg.lat || [0, 90, 45, -30][Math.floor(rng() * 4)];
+      if (T[ans].par === 'n') cfg.phi1 = ans === 'gsin' ? [6, 8, 12][Math.floor(rng() * 3)] : [2, 3, 4][Math.floor(rng() * 3)];
       if (T[ans].par === 'two') { cfg.phi1 = [20, 25, 35][Math.floor(rng() * 3)]; cfg.phi2 = [55, 65, 70][Math.floor(rng() * 3)]; }
       return { ans, ch, cfg };
     }
