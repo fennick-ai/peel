@@ -16,12 +16,12 @@ aside{overflow-y:auto;background:var(--panel);padding:10px;scrollbar-width:thin;
 #stage{position:relative;background:radial-gradient(circle at 50% 40%,#1d3641,#0d1a20);min-width:0;min-height:0}
 #cv{position:absolute;left:0;top:0;cursor:grab}
 #cv:active{cursor:grabbing}
-#hud{position:absolute;left:12px;top:10px;pointer-events:none;font-size:13px;color:var(--dim);text-shadow:0 1px 3px #000}
+#hud{position:absolute;left:12px;top:10px;pointer-events:none;font-size:13px;color:var(--dim);background:#0a1318cc;padding:6px 10px;border-radius:8px;border:1px solid #2c455066}#hud:empty{display:none}
 #hud b{color:var(--brass);font-size:17px;font-weight:600;display:block;letter-spacing:.03em}
 #tip{position:absolute;pointer-events:none;background:#0a1318ee;border:1px solid var(--brass);border-radius:6px;padding:6px 9px;font-size:12px;display:none;max-width:220px;z-index:5;line-height:1.35}
 #zoombox{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
 #zoombox button{width:30px;height:30px;background:#0a1318cc;border:1px solid var(--line);border-radius:6px;color:var(--brass);font-size:16px}
-#legend{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);pointer-events:none;text-shadow:0 1px 3px #000}
+#legend{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);pointer-events:none;background:#0a1318cc;padding:4px 8px;border-radius:6px}#legend:empty{display:none}
 .legbar{display:inline-block;width:150px;height:9px;vertical-align:middle;border-radius:4px;margin:0 6px;border:1px solid #0006}
 h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);margin:14px 0 6px;font-weight:600}
 h2:first-child{margin-top:2px}

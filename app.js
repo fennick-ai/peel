@@ -166,7 +166,7 @@
         <div class="row"><button class="tog ${o.heat === 'none' ? 'on' : ''}" data-h="none">Plain</button><button class="tog ${o.heat === 'area' ? 'on' : ''}" data-h="area">Area heat</button><button class="tog ${o.heat === 'angle' ? 'on' : ''}" data-h="angle">Angle heat</button></div>
         <div class="row" style="align-items:center"><span class="tip" style="margin:0">Overlay (red) =</span><select id="ovl" style="flex:1"><option value="">— none —</option>${P.ORDER.map((id) => `<option value="${id}" ${view.overlay === id ? 'selected' : ''}>${T[id].name}</option>`).join('')}</select></div>
         <h2>How bad is it?</h2><div class="card" id="stats"></div>
-        <h2>Orange peel</h2><p>The two interrupted projections slice the globe into gores, exactly like peeling an orange. Each gore is a pseudocylindrical map of its own strip of longitude, so the further you cut, the less each piece is stretched. Drag the gore count slider from 1 up to 16 and watch the distortion statistics fall while the oceans are torn.</p><h2>True size</h2>
+        <h2>Size up</h2><p>Ten pairs of countries, drawn on a Mercator map. Pick the one that is truly bigger and guess by what factor. Then the same pair is redrawn in the equal-area Equal Earth projection, so the truth is visible at once.</p><h2>Orange peel</h2><p>The two interrupted projections slice the globe into gores, exactly like peeling an orange. Each gore is a pseudocylindrical map of its own strip of longitude, so the further you cut, the less each piece is stretched. Drag the gore count slider from 1 up to 16 and watch the distortion statistics fall while the oceans are torn.</p><h2>True size</h2>
         <div class="row"><button class="tog ${view.tool === 'rotate' ? 'on' : ''}" data-t="rotate">Rotate globe</button><button class="tog ${view.tool === 'slide' ? 'on' : ''}" data-t="slide">Slide countries</button><button class="tog" id="clrg">Clear</button></div>
         <div class="card" id="ghosts"></div>
         <h2>Shortest route vs. steady bearing</h2>
@@ -333,6 +333,82 @@
       $('#modal').classList.remove('hide'); $('#again').onclick = () => { $('#modal').classList.add('hide'); start(); };
     }
     return { enter() { start(); }, leave() { view.freeze = false; } };
+  })();
+
+  // ================= SIZE UP =================
+  M.size = (() => {
+    let pairs = null, q = null, round = 0, score = 0, streak = 0, hist = [], stage = 0, pick = -1;
+    const MERC = () => Object.assign(P.defaults('mercator'), {});
+    function build() {
+      view.M = P.make(MERC()); const rows = [];
+      for (let i = 0; i < C.length; i++) {
+        const c = C[i]; if (c.c === 'Antarctica' || c.c.startsWith('Seven')) continue;
+        const t = trueArea(c) * KM2; if (t < 350000) continue;
+        const cen = P.centroid(c.r), ll = P.toLL(cen); if (Math.abs(ll[1]) > 83) continue;
+        const ma = view.mapArea(view.countryPath(c, c.r).polys);
+        rows.push({ i, t, m: ma, lon: ll[0], lat: ll[1] });
+      }
+      const easy = [], hard = [];
+      for (let a = 0; a < rows.length; a++) for (let b = a + 1; b < rows.length; b++) {
+        const A = rows[a], B2 = rows[b], rt = A.t / B2.t, rm = A.m / B2.m;
+        const big = Math.max(rt, 1 / rt); if (big < 1.2 || big > 4) continue;
+        if (Math.abs(A.lon - B2.lon) > 100 || Math.abs(A.lat - B2.lat) > 60) continue;
+        if ((rt > 1) === (rm > 1)) { if (big > 1.6) easy.push([A, B2]); } else if (Math.max(rm, 1 / rm) > 1.15) hard.push([A, B2]);
+      }
+      return { easy, hard };
+    }
+    function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+    function start() {
+      if (!pairs) pairs = build(); round = 0; score = 0; streak = 0; hist = []; used = new Set(); next();
+    }
+    let used = new Set();
+    function take(list) { for (let k = 0; k < 200; k++) { const p = list[Math.floor(Math.random() * list.length)]; if (!used.has(p[0].i) && !used.has(p[1].i)) { used.add(p[0].i); used.add(p[1].i); return Math.random() < 0.5 ? p : [p[1], p[0]]; } } const p = list[0]; return p; }
+    function next() {
+      if (round >= 10) return finish();
+      const p = round < 2 ? take(pairs.easy) : take(pairs.hard); q = { a: p[0], b: p[1] }; stage = 0; pick = -1;
+      const cfg = MERC(); cfg.lon = Math.round((q.a.lon + q.b.lon) / 2); view.cfg = cfg; view.turn = 0;
+      view.opt = { land: true, grat: true, tissot: false, heat: 'none', borders: true, gratStep: 30 }; view.overlay = null;
+      const vecs = []; for (const x of [q.a, q.b]) for (const r of C[x.i].r) for (let k = 0; k < r.length; k += 6) vecs.push(P.toVec(r[k], r[k + 1]));
+      view.focusVecs = vecs; view.focusOn = true; view.zoom = 1; view.pan = [0, 0]; view.freeze = true;
+      view.hl = new Set([C[q.a.i].a, C[q.b.i].a]); view.hlCols = [C[q.a.i].a, C[q.b.i].a];
+      render(); view.redraw(); hud.innerHTML = '<b>Which is really bigger?</b>As drawn on a Mercator map';
+    }
+    function render() {
+      left.innerHTML = `<h2>Round ${Math.min(round + 1, 10)} of 10</h2><div class="big-n">${score}</div><div class="tip">points · streak ${streak}</div><h2>History</h2>${hist.map((h) => `<div class="kv"><span>${h.ok ? '<i class="ok">' + TICK + '</i>' : '<i class="no">' + CROSS + '</i>'} ${h.name}</span><b>${h.pts >= 0 ? '+' : ''}${h.pts}</b></div>`).join('') || '<span class="tip">Nothing yet.</span>'}
+        <h2>Why this is hard</h2><div class="tip">On a Mercator map, scale grows as 1/cos(latitude): at 60° everything is drawn four times too big by area. A country far from the equator can look larger than one that is truly larger. Your eyes do the maths without telling you.</div>`;
+      const A = C[q.a.i], B2 = C[q.b.i];
+      if (stage === 0) right.innerHTML = `<div class="card hi"><h3>Size up</h3>Two countries are outlined. Which one covers more of the Earth's surface?</div>
+        <button class="choice" data-p="0"><i style="display:inline-block;width:10px;height:10px;background:#c0502d;border-radius:2px;margin-right:8px"></i>${A.n}</button><button class="choice" data-p="1"><i style="display:inline-block;width:10px;height:10px;background:#2d7f8c;border-radius:2px;margin-right:8px"></i>${B2.n}</button>`;
+      else if (stage === 1) right.innerHTML = `<div class="card hi"><h3>${pick === 0 ? A.n : B2.n} is bigger?</h3>Now: by what factor? (bigger ÷ smaller)</div><div class="slider"><label>Ratio<span id="v_r">×2.0</span></label><input type="range" id="rr" min="0" max="100" value="23"></div><button class="act go" id="lock">Lock in</button>`;
+      else right.innerHTML = q.res;
+      $$('.choice', right).forEach((b) => (b.onclick = () => { pick = +b.dataset.p; stage = 1; snd.tick(); render(); bindR(); }));
+      bindR();
+    }
+    const ratioOf = (v) => Math.pow(10, v / 100 * 1); // 1..10 log
+    function bindR() {
+      const r = $('#rr'); if (!r) return; r.oninput = () => { $('#v_r').textContent = '\u00d7' + fmt(ratioOf(+r.value), 2); };
+      r.oninput(); $('#lock').onclick = () => reveal(ratioOf(+r.value));
+    }
+    function reveal(guess) {
+      const A = C[q.a.i], B2 = C[q.b.i], bigIdx = q.a.t > q.b.t ? 0 : 1, ok = pick === bigIdx, tr = Math.max(q.a.t, q.b.t) / Math.min(q.a.t, q.b.t);
+      const err = Math.abs(Math.log(guess / tr)), bonus = ok ? Math.round(10 * Math.max(0, 1 - err / Math.log(1.8))) : 0;
+      const pts = ok ? 10 + bonus + Math.min(streak, 4) : 0; score += pts; streak = ok ? streak + 1 : 0; round++;
+      hist.push({ ok, pts, name: (bigIdx === 0 ? A.n : B2.n) + ' > ' + (bigIdx === 0 ? B2.n : A.n) }); ok ? snd.good() : snd.bad();
+      const ma = q.a.m / q.b.m, seen = Math.max(ma, 1 / ma);
+      view.cfg = Object.assign(P.defaults('equalearth'), { lon: view.cfg.lon }); view.redraw(); hud.innerHTML = '<b>The same two, in Equal Earth</b>an equal-area map: size on paper = size on Earth';
+      stage = 2;
+      q.res = `<div class="card ${ok ? 'hi' : ''}"><h3>${ok ? 'Correct' : 'Not quite'}</h3>${bigIdx === 0 ? A.n : B2.n} is bigger: <b>${Math.round((bigIdx === 0 ? q.a.t : q.b.t) / 1000).toLocaleString()} k km\u00b2</b> against ${Math.round((bigIdx === 0 ? q.b.t : q.a.t) / 1000).toLocaleString()} k km\u00b2, a ratio of <b>\u00d7${fmt(tr, 2)}</b>. You guessed \u00d7${fmt(guess, 2)}.
+        <p>On the Mercator map ${ (q.a.m > q.b.m) === (q.a.t > q.b.t) ? 'the picture agreed with the truth' : 'the picture <b>lied</b>: ' + (q.a.m > q.b.m ? A.n : B2.n) + ' looked ' + fmt(seen, 2) + ' times larger'}.</p><div class="tip">+${pts} points${bonus ? ' (' + bonus + ' for the ratio)' : ''}</div></div><button class="act go" id="nx2">${round >= 10 ? 'See result' : 'Next pair'}</button>`;
+      render(); $('#nx2').onclick = () => { snd.tick(); next(); };
+    }
+    function finish() {
+      const best = store.get('sizeBest', 0); if (score > best) store.set('sizeBest', score);
+      const rank = score >= 190 ? 'Equal-area oracle' : score >= 140 ? 'Skilled surveyor' : score >= 90 ? 'Seasoned traveller' : score >= 50 ? 'Mercator reader' : 'Easily fooled';
+      snd.star(score >= 140 ? 3 : score >= 80 ? 2 : 1);
+      $('#mbox').innerHTML = `<h2>Round complete</h2><div style="text-align:center"><div class="big-n">${score}</div><p>${rank}</p><p class="tip">Best: ${Math.max(best, score)}</p></div><div class="row"><button class="act go" id="again2">Play again</button></div>`;
+      $('#modal').classList.remove('hide'); $('#again2').onclick = () => { $('#modal').classList.add('hide'); start(); };
+    }
+    return { enter() { view.freeze = true; start(); }, leave() { view.freeze = false; view.hlCols = null; } };
   })();
 
   // ================= ABOUT =================

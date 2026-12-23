@@ -147,6 +147,7 @@
         this.paths.push({ path, rim: o.rim, polys: o.polys });
         const isHl = hl && (hl.has(c.a) || hl.has(c.n)), faded = hl && !isHl;
         let col = CONT[c.c] || '#d6c9a8';
+        if (this.hlCols && isHl) col = this.hlCols[0] === c.a ? '#d0653c' : '#3a96a5';
         if (heat) ctx.globalAlpha = 0.42; else ctx.globalAlpha = faded ? 0.38 : 1;
         ctx.fillStyle = shade(col, SHADE[i % 5]); ctx.fill(path, o.rim ? 'evenodd' : 'nonzero');
         ctx.globalAlpha = 1;
